@@ -40,9 +40,13 @@ RECOMMENDED_MAX_LINES = 500
 # Files allowed directly inside skills/ that are not skills themselves.
 COLLECTION_FILES = {"README.md"}
 
-# Markdown links and images: [text](target) or ![alt](target "title")
-LINK_PATTERN = re.compile(r"!?\[[^\]]*\]\(\s*<?([^)\s>]+)>?(?:\s+\"[^\"]*\")?\s*\)")
-REFERENCE_PATTERN = re.compile(r"^[ \t]*\[[^\]]+\]:[ \t]*<?([^\s>]+)>?")
+# Inline links, images and reference definitions can enclose destinations
+# in angle brackets to include spaces, e.g. [guide](<notes/a draft.md>).
+# In a bare destination, only a leading "<" starts the bracketed form.
+LINK_PATTERN = re.compile(
+    r'!?\[[^\]]*\]\(\s*(<[^<>]*>|[^)\s<>][^)\s>]*)(?:\s+"[^"]*")?\s*\)'
+)
+REFERENCE_PATTERN = re.compile(r"^[ \t]*\[[^\]]+\]:[ \t]*(<[^<>]*>|[^\s<>][^\s>]*)(?=\s|$)")
 FENCE_PATTERN = re.compile(r"^[ \t]*(`{3,}|~{3,})(.*)$")
 URL_SCHEME_PATTERN = re.compile(r"^[a-zA-Z][a-zA-Z0-9+.-]*:")
 
@@ -85,6 +89,11 @@ def split_frontmatter(text):
     raise ValueError("YAML frontmatter is not closed. Add a line containing only '---' after it.")
 
 
+def link_destination(match):
+    target = match.group(1)
+    return target[1:-1] if target.startswith("<") else target
+
+
 def iter_markdown_links(body):
     """Yield (line_number, target) for links outside code blocks and inline code."""
     fence = None
@@ -105,9 +114,9 @@ def iter_markdown_links(body):
         line = re.sub(r"(`+)(?!`)(.*?)(?<!`)\1(?!`)", hide_code, line)
         reference = REFERENCE_PATTERN.match(line)
         if reference:
-            yield number, reference.group(1)
+            yield number, link_destination(reference)
         for match in LINK_PATTERN.finditer(line):
-            yield number, match.group(1)
+            yield number, link_destination(match)
 
 
 def check_links(skill_dir, skill_md, body, body_offset, report, group_dir=None):
