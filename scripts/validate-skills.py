@@ -40,9 +40,12 @@ RECOMMENDED_MAX_LINES = 500
 # Files allowed directly inside skills/ that are not skills themselves.
 COLLECTION_FILES = {"README.md"}
 
-# Markdown links and images: [text](target) or ![alt](target "title")
-LINK_PATTERN = re.compile(r"!?\[[^\]]*\]\(\s*<?([^)\s>]+)>?(?:\s+\"[^\"]*\")?\s*\)")
-REFERENCE_PATTERN = re.compile(r"^[ \t]*\[[^\]]+\]:[ \t]*<?([^\s>]+)>?")
+# Inline links, images and reference definitions can enclose destinations
+# in angle brackets to include spaces, e.g. [guide](<notes/a draft.md>).
+LINK_PATTERN = re.compile(
+    r'!?\[[^\]]*\]\(\s*(<[^<>]*>|[^)\s<>]+)(?:\s+"[^"]*")?\s*\)'
+)
+REFERENCE_PATTERN = re.compile(r"^[ \t]*\[[^\]]+\]:[ \t]*(<[^<>]*>|[^\s<>]+)")
 FENCE_PATTERN = re.compile(r"^[ \t]*(`{3,}|~{3,})(.*)$")
 URL_SCHEME_PATTERN = re.compile(r"^[a-zA-Z][a-zA-Z0-9+.-]*:")
 
@@ -105,9 +108,9 @@ def iter_markdown_links(body):
         line = re.sub(r"(`+)(?!`)(.*?)(?<!`)\1(?!`)", hide_code, line)
         reference = REFERENCE_PATTERN.match(line)
         if reference:
-            yield number, reference.group(1)
+            yield number, reference.group(1).strip("<>")
         for match in LINK_PATTERN.finditer(line):
-            yield number, match.group(1)
+            yield number, match.group(1).strip("<>")
 
 
 def check_links(skill_dir, skill_md, body, body_offset, report, group_dir=None):

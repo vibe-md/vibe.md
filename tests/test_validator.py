@@ -178,6 +178,39 @@ class GeneratedCaseTests(unittest.TestCase):
         result = run_validator("--skills-dir", str(self.skills))
         self.assertEqual(result.returncode, 0, result.stdout)
 
+    def test_angle_bracket_destinations_with_spaces(self):
+        skill_dir = self.write_skill(
+            "spaced-links",
+            body=(
+                "# Skill\n\n"
+                '[guide](<references/user guide.md> "Read me")\n\n'
+                "![sample](<references/样 图.png>)\n\n"
+                "[details][ref]\n\n"
+                '[ref]: <references/more notes.md> "Details"\n\n'
+                "[empty](<>)\n\n"
+                "[external](<https://example.com/some page>)\n"
+            ),
+        )
+        references = skill_dir / "references"
+        references.mkdir()
+        paths = [references / name for name in ("user guide.md", "样 图.png", "more notes.md")]
+        for path in paths:
+            path.touch()
+
+        result = run_validator("--skills-dir", str(self.skills))
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+        for path in paths:
+            with self.subTest(name=path.name):
+                path.unlink()
+                result = run_validator("--skills-dir", str(self.skills))
+                self.assertEqual(result.returncode, 1, result.stdout)
+                self.assertIn(
+                    "references/{}' points to a file that does not exist".format(path.name),
+                    result.stdout,
+                )
+                path.touch()
+
     def test_long_skill_produces_warning_not_error(self):
         self.write_skill("long-skill", body="line\n" * 600)
         result = run_validator("--skills-dir", str(self.skills))
