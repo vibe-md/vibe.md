@@ -211,6 +211,31 @@ class GeneratedCaseTests(unittest.TestCase):
                 )
                 path.touch()
 
+    def test_full_destinations_are_checked_against_the_skill_directory(self):
+        # The group README exists. Matching only that prefix would hide the error.
+        self.write_skill(
+            "guides/review-links",
+            frontmatter="name: review-links\ndescription: Check links in a grouped skill.\n",
+            body=(
+                "# Skill\n\n"
+                "[outside](<../other skill/notes.md>)\n\n"
+                "[x](../../a<b.md)\n\n"
+                "[r]: ../README.md<y/../../../x.md\n"
+            ),
+        )
+        result = run_validator("--skills-dir", str(self.skills))
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        for target in ("../other skill/notes.md", "../../a<b.md", "../README.md<y/../../../x.md"):
+            with self.subTest(target=target):
+                self.assertIn("link '{}' points outside the skill directory".format(target), result.stdout)
+
+    def test_bare_destinations_keep_a_final_less_than_sign(self):
+        self.write_skill("bare-links", body="[first](one<)\n\n[second]: two<\n")
+        result = run_validator("--skills-dir", str(self.skills))
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        for target in ("one<", "two<"):
+            self.assertIn("link '{}' points to a file that does not exist".format(target), result.stdout)
+
     def test_long_skill_produces_warning_not_error(self):
         self.write_skill("long-skill", body="line\n" * 600)
         result = run_validator("--skills-dir", str(self.skills))
